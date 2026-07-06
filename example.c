@@ -84,20 +84,26 @@ unsigned long parse_elf(const char* target_sym, void* file_contents)
     // address. Return 0 if not found.
     Elf64_Ehdr* header = (Elf64_Ehdr*)file_content;
     Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_content+header->e_shoff);
-    Elf64_Shdr* symTable = nullptr;
+    Elf64_Shdr* symHead = nullptr;
+    Elf64_Sym* symTable = nullptr;
     Elf64_Shdr* strTable = nullptr;
+    int strIdx;
     for(int i=0; i<header->e_shnum; i++){
         if(sections[i].sh_type == SHT_SYMTAB){
-            symTable = &sections[i];
+            symHead = &sections[i];
+            strIdx = sections[i].sh_link; //strIdx now holds the index for the relevant strings for symTab
         }
         if(sections[i].sh_type == SHT_STRTAB ){
             strTable = &sections[i];
         }
     }
-    for(int i=0; i<symTable->sh_size; i+= symTable->sh_entsize){
-        
+    symTable = (Elf64_Sym*)((char*) file_contents + symHead->sh_offset); //getting the symbol table
+    int entry_num = symTable->sh_size / symTable->sh_entsize;
+    for(int i=0; i<entry_num; i++){
+        char* curr_name = &symTable[i]->st_name + ;//
     }
-        return 0;
+
+    return 0;
 }
 
 
