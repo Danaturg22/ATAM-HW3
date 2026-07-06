@@ -99,11 +99,16 @@ unsigned long parse_elf(const char* target_sym, void* file_contents)
     }
     symTable = (Elf64_Sym*)((char*) file_contents + symHead->sh_offset); //getting the symbol table
     int entry_num = symTable->sh_size / symTable->sh_entsize;
+    unsigned long address = 0;
     for(int i=0; i<entry_num; i++){
-        char* curr_name = &symTable[i]->st_name + ;//
+        char* curr_name = &symTable[i]->st_name + strTable; //the ith name in the symbol table
+        if (strcmp(curr_name, target_sym) == 0)
+        {
+          address = &symTable[i]->st_value;
+          break;
+        }
     }
-
-    return 0;
+    return address;
 }
 
 
@@ -142,6 +147,12 @@ int main(int argc, char* const argv[])
     free(file_content);
 
     // TODO: check if symbol was found
+    if (addr == 0)
+    {
+        printf("PRF:: symbol not found\n");
+        return 1;
+    }
+    printf("PRF:: symbol address is 0x%lx\n", addr);
 
     // Launch the target program
     pid_t child_pid = run_target(argv + 3);
