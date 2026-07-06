@@ -83,12 +83,21 @@ unsigned long parse_elf(const char* target_sym, void* file_contents)
     // TODO: Look up target_sym address in the elf binary and return its virtual
     // address. Return 0 if not found.
     Elf64_Ehdr* header = (Elf64_Ehdr*)file_content;
-    Elf64_Shdr* sections = (Elf64_Shdr*)(header+header->e_shoff);
-    
+    Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_content+header->e_shoff);
+    Elf64_Shdr* symTable = nullptr;
+    Elf64_Shdr* strTable = nullptr;
     for(int i=0; i<header->e_shnum; i++){
-        if(sections[i] == )
+        if(sections[i].sh_type == SHT_SYMTAB){
+            symTable = &sections[i];
+        }
+        if(sections[i].sh_type == SHT_STRTAB ){
+            strTable = &sections[i];
+        }
     }
-    return 0;
+    for(int i=0; i<symTable->sh_size; i+= symTable->sh_entsize){
+        
+    }
+        return 0;
 }
 
 
