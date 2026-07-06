@@ -80,31 +80,26 @@ void* get_elf_content(const char* sym_name, const char* file_name)
 
 unsigned long parse_elf(const char* target_sym, void* file_contents)
 {
-    // TODO: Look up target_sym address in the elf binary and return its virtual
-    // address. Return 0 if not found.
-    Elf64_Ehdr* header = (Elf64_Ehdr*)file_content;
-    Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_content+header->e_shoff);
-    Elf64_Shdr* symHead = nullptr;
+    Elf64_Ehdr* header = (Elf64_Ehdr*)file_contents;
+    Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_contents+header->e_shoff);
+    Elf64_Shdr* symHeader = nullptr;
     Elf64_Sym* symTable = nullptr;
     Elf64_Shdr* strTable = nullptr;
-    int strIdx;
+    int strIdx = 0;
     for(int i=0; i<header->e_shnum; i++){
         if(sections[i].sh_type == SHT_SYMTAB){
-            symHead = &sections[i];
+            symHeader = &sections[i];
             strIdx = sections[i].sh_link; //strIdx now holds the index for the relevant strings for symTab
         }
-        if(sections[i].sh_type == SHT_STRTAB ){
-            strTable = &sections[i];
-        }
     }
-    symTable = (Elf64_Sym*)((char*) file_contents + symHead->sh_offset); //getting the symbol table
-    int entry_num = symTable->sh_size / symTable->sh_entsize;
+    symTable = (Elf64_Sym*)((char*) file_contents + symHeader->sh_offset); //getting the symbol table
+    int entry_num = symHeader->sh_size / symHeader->sh_entsize;
     unsigned long address = 0;
     for(int i=0; i<entry_num; i++){
-        char* curr_name = &symTable[i]->st_name + strTable; //the ith name in the symbol table
+        char* curr_name = (char*)file_contents + symTable[i].st_name + sections[strIdx].sh_offset; //the ith name in the symbol table
         if (strcmp(curr_name, target_sym) == 0)
         {
-          address = &symTable[i]->st_value;
+          address = symTable[i].st_value;
           break;
         }
     }
@@ -146,7 +141,6 @@ int main(int argc, char* const argv[])
     // Free the allocated memory
     free(file_content);
 
-    // TODO: check if symbol was found
     if (addr == 0)
     {
         printf("PRF:: symbol not found\n");
