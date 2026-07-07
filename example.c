@@ -118,6 +118,12 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     wait(&wait_status);
 
     // TODO: Implement tracing logic
+    unsigned long data = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)addr, NULL);
+    unsigned long data_trap = (data & 0x00000000000000FF);
+    if (data_trap == 0x55) //checking if the function starts with push rbp
+    {
+        printf("PRF:: This function starts by pushing rbp\n");
+    }
 }
 
 int main(int argc, char* const argv[])
