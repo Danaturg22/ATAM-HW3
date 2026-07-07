@@ -118,12 +118,36 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     wait(&wait_status);
 
     // TODO: Implement tracing logic
-    unsigned long data = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)addr, NULL);
+    unsigned long data = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)addr, NULL); //data contains the address of the function
     unsigned long data_trap = (data & 0x00000000000000FF);
     if (data_trap == 0x55) //checking if the function starts with push rbp
     {
         printf("PRF:: This function starts by pushing rbp\n");
     }
+    //putting a breakpoint instead of the first instruction
+    data_trap = (data & 0xFFFFFFFFFFFFFF00) | 0xCC;
+    ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, data_trap);
+
+    int call_counter = 0;
+    int rec_counter = 0;
+
+
+    //continuing the runnning of the program
+    ptrace(PTRACE_CONT, child_pid, NULL, NULL);
+    wait(&wait_status);
+
+    while (!WIFSTOPPED(wait_status))
+    {
+        //getting the user registers when getting to the breakpoint
+        ptrace(PTRACE_GETREGS, child_pid, NULL, &regs);
+
+
+        //restoring the original instruction that was overrided by the breakpoint
+        ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
+        regs.rip -= 1;
+        ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
+    }
+
 }
 
 int main(int argc, char* const argv[])
