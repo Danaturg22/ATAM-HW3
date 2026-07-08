@@ -84,7 +84,6 @@ unsigned long parse_elf(const char* target_sym, void* file_contents)
     Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_contents+header->e_shoff);
     Elf64_Shdr* symHeader = nullptr;
     Elf64_Sym* symTable = nullptr;
-    Elf64_Shdr* strTable = nullptr;
     int strIdx = 0;
     for(int i=0; i<header->e_shnum; i++){
         if(sections[i].sh_type == SHT_SYMTAB){
@@ -130,9 +129,9 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
 
     int call_counter = 1;
     int rec_counter = 0; //counter which will be used to understand if the program is in a recursion
+    unsigned long ret_addr = 0;
 
-
-    while (!WIFSTOPPED(wait_status))
+    while (WIFSTOPPED(wait_status))
     {
         //continuing the runnning of the program
         ptrace(PTRACE_CONT, child_pid, NULL, NULL);
@@ -143,12 +142,47 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
 
         if (regs.rip - 1 == addr) //the child process stopped at the start of the function - means it's recursive
         {
+            //extracting the parameters to be printed
+            unsigned long long params[6] = {regs.rdi, regs.rsi, regs.rdx, regs.rcx, regs.r8, regs.r9};
+
             //first time entering the recursion
             if (rec_counter == 0)
             {
+                //getting the return address of the function
+                ret_addr = ptrace(PTRACE_PEEKTEXT, child_pid, regs.rsp, NULL);
 
+                //putting a breakpoint instead of the return address
+                data_trap = (ret_addr & 0xFFFFFFFFFFFFFF00) | 0xCC;
+                ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, data_trap);
+
+                printf("PRF:: run #%d called with (");
+                for (int i = 0; i < nr_params; i++)
+                {
+                    printf("%llu", params[i]);
+                    if (i < nr_params-1)
+                    {
+                        printf(", ");
+                    }
+                }
+                printf("):\n");
+            } else
+            {
+                printf("PRF::    entered recursive call with (");
+                for (int i = 0; i < nr_params; i++)
+                {
+                    printf("%llu", params[i]);
+                    if (i < nr_params-1)
+                    {
+                        printf(", ");
+                    }
+                }
+                printf(")\n");
             }
             rec_counter++;
+        } else if (ret_addr == regs.rip - 1) //adding a breakpoint if we got to the breakpoint
+        {
+
+            rec_counter = 0;
         }
 
         //restoring the original instruction that was overrided by the breakpoint
