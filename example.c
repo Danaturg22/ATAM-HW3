@@ -128,19 +128,25 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     data_trap = (data & 0xFFFFFFFFFFFFFF00) | 0xCC;
     ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, data_trap);
 
-    int call_counter = 0;
-    int rec_counter = 0;
+    int call_counter = 1;
+    int rec_counter = 0; //counter which will be used to understand if the program is in a recursion
 
 
-    //continuing the runnning of the program
-    ptrace(PTRACE_CONT, child_pid, NULL, NULL);
-    wait(&wait_status);
+
 
     while (!WIFSTOPPED(wait_status))
     {
+        //continuing the runnning of the program
+        ptrace(PTRACE_CONT, child_pid, NULL, NULL);
+        wait(&wait_status);
+
         //getting the user registers when getting to the breakpoint
         ptrace(PTRACE_GETREGS, child_pid, NULL, &regs);
 
+        if (regs.rip == addr) //the child proccess stopped at the start of the function - means it's recursive
+        {
+            rec_counter++;
+        }
 
         //restoring the original instruction that was overrided by the breakpoint
         ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
