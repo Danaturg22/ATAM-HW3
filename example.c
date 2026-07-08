@@ -132,8 +132,6 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     int rec_counter = 0; //counter which will be used to understand if the program is in a recursion
 
 
-
-
     while (!WIFSTOPPED(wait_status))
     {
         //continuing the runnning of the program
@@ -143,8 +141,13 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
         //getting the user registers when getting to the breakpoint
         ptrace(PTRACE_GETREGS, child_pid, NULL, &regs);
 
-        if (regs.rip == addr) //the child proccess stopped at the start of the function - means it's recursive
+        if (regs.rip - 1 == addr) //the child process stopped at the start of the function - means it's recursive
         {
+            //first time entering the recursion
+            if (rec_counter == 0)
+            {
+
+            }
             rec_counter++;
         }
 
