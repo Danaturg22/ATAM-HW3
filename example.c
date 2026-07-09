@@ -155,7 +155,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 data_trap = (ret_addr & 0xFFFFFFFFFFFFFF00) | 0xCC;
                 ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, data_trap);
 
-                printf("PRF:: run #%d called with (");
+                printf("PRF:: run #%d called with (", call_counter);
                 for (int i = 0; i < nr_params; i++)
                 {
                     printf("%llu", params[i]);
