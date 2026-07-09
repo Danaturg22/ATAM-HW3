@@ -117,7 +117,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     wait(&wait_status);
 
     // TODO: Implement tracing logic
-    unsigned long data = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)addr, NULL); //data contains the address of the function
+    unsigned long data = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)addr, NULL); //data contains the first instruction of the function
     unsigned long data_trap = (data & 0x00000000000000FF);
     if (data_trap == 0x55) //checking if the function starts with push rbp
     {
@@ -129,6 +129,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
 
     int call_counter = 1;
     int rec_counter = 0; //counter which will be used to understand if the program is in a recursion
+    unsigned long ret_instruct = 0;
     unsigned long ret_addr = 0;
 
     while (WIFSTOPPED(wait_status))
@@ -142,18 +143,24 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
 
         if (regs.rip - 1 == addr) //the child process stopped at the start of the function - means it's recursive
         {
+            //restoring the original instruction that was overrided by the breakpoint
+            ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
+            regs.rip -= 1;
+            ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
+
             //extracting the parameters to be printed
             unsigned long long params[6] = {regs.rdi, regs.rsi, regs.rdx, regs.rcx, regs.r8, regs.r9};
 
             //first time entering the recursion
             if (rec_counter == 0)
             {
-                //getting the return address of the function
-                ret_addr = ptrace(PTRACE_PEEKTEXT, child_pid, regs.rsp, NULL);
+                //getting the instruction below the function call (the instruction at the return address of the function)
+                ret_instruct = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)*regs.rsp, NULL);
+                ret_addr = *regs.rsp;
 
                 //putting a breakpoint instead of the return address
-                data_trap = (ret_addr & 0xFFFFFFFFFFFFFF00) | 0xCC;
-                ptrace(PTRACE_POKETEXT, child_pid, (void*)ret_addr, data_trap);
+                data_trap = (ret_instruct & 0xFFFFFFFFFFFFFF00) | 0xCC;
+                ptrace(PTRACE_POKETEXT, child_pid, (void*)(*regs.rsp), data_trap);
 
                 printf("PRF:: run #%d called with (", call_counter);
                 for (int i = 0; i < nr_params; i++)
@@ -179,18 +186,28 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 printf(")\n");
             }
             rec_counter++;
+            ptrace(PTRACE_SINGLESTEP, child_pid, NULL, NULL);
+            wait(&wait_status);
+
+            //putting back the breakpoint at the first instruction of the function
+            data_trap = (data & 0xFFFFFFFFFFFFFF00) | 0xCC;
+            ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data_trap);
+
+
         } else if (ret_addr == regs.rip - 1) //adding a breakpoint if we got to the breakpoint
         {
-
+            //restoring the original instruction that was overrided by the breakpoint
+            ptrace(PTRACE_POKETEXT, child_pid, (void*)ret_addr, ret_instruct);
+            regs.rip -= 1;
+            ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
             rec_counter = 0;
         }
-
-        //restoring the original instruction that was overrided by the breakpoint
-        ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
-        regs.rip -= 1;
-        ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
     }
 
+    //restoring the original instruction at the start of the function
+    ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
+    regs.rip -= 1;
+    ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
 }
 
 int main(int argc, char* const argv[])
