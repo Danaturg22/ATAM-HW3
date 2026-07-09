@@ -154,18 +154,17 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
             //first time entering the recursion
             if (rec_counter == 0)
             {
-                //getting the instruction below the function call (the instruction at the return address of the function)
-                ret_instruct = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)*regs.rsp, NULL);
-                ret_addr = *regs.rsp;
-
+                //getting the instruction and the address below the function call (the instruction at the return address of the function)
+                ret_addr = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)regs.rsp, NULL);
+                ret_instruct = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)ret_addr, NULL);
                 //putting a breakpoint instead of the return address
                 data_trap = (ret_instruct & 0xFFFFFFFFFFFFFF00) | 0xCC;
-                ptrace(PTRACE_POKETEXT, child_pid, (void*)(*regs.rsp), data_trap);
+                ptrace(PTRACE_POKETEXT, child_pid, (void*)ret_addr, data_trap);
 
                 printf("PRF:: run #%d called with (", call_counter);
                 for (int i = 0; i < nr_params; i++)
                 {
-                    printf("%llu", params[i]);
+                    printf("%lld", params[i]);
                     if (i < nr_params-1)
                     {
                         printf(", ");
@@ -177,7 +176,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 printf("PRF::    entered recursive call with (");
                 for (int i = 0; i < nr_params; i++)
                 {
-                    printf("%llu", params[i]);
+                    printf("%lld", params[i]);
                     if (i < nr_params-1)
                     {
                         printf(", ");
@@ -201,13 +200,11 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
             regs.rip -= 1;
             ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
             rec_counter = 0;
+            call_counter++;
+            ret_addr = 0;
+            printf("PRF::  call to function returned with %lld\n", regs.rax);
         }
     }
-
-    //restoring the original instruction at the start of the function
-    ptrace(PTRACE_POKETEXT, child_pid, (void*)addr, (void*)data);
-    regs.rip -= 1;
-    ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
 }
 
 int main(int argc, char* const argv[])
