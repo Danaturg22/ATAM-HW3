@@ -174,7 +174,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 printf("):\n");
             } else
             {
-                printf("PRF::    entered recursive call with (");
+                printf("PRF::     entered recursive call with (");
                 for (int i = 0; i < nr_params; i++)
                 {
                     printf("%lld", params[i]);
@@ -203,7 +203,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
             rec_counter = 0;
             call_counter++;
             ret_addr = 0;
-            printf("PRF::  call to function returned with %lld\n", regs.rax);
+            printf("PRF::   call to function returned with %lld\n", regs.rax);
         }
     }
 }
