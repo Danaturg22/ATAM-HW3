@@ -82,13 +82,14 @@ unsigned long parse_elf(const char* target_sym, void* file_contents)
 {
     Elf64_Ehdr* header = (Elf64_Ehdr*)file_contents;
     Elf64_Shdr* sections = (Elf64_Shdr*)((char*)file_contents+header->e_shoff);
-    Elf64_Shdr* symHeader = nullptr;
-    Elf64_Sym* symTable = nullptr;
+    Elf64_Shdr* symHeader = NULL;
+    Elf64_Sym* symTable = NULL;
     int strIdx = 0;
     for(int i=0; i<header->e_shnum; i++){
         if(sections[i].sh_type == SHT_SYMTAB){
             symHeader = &sections[i];
             strIdx = sections[i].sh_link; //strIdx now holds the index for the relevant strings for symTab
+            break;
         }
     }
     symTable = (Elf64_Sym*)((char*) file_contents + symHeader->sh_offset); //getting the symbol table
@@ -233,7 +234,7 @@ int main(int argc, char* const argv[])
         printf("PRF:: symbol not found\n");
         return 1;
     }
-    printf("PRF:: symbol address is 0x%X\n", addr);
+    printf("PRF:: symbol address is 0x%lX\n", addr);
 
     // Launch the target program
     pid_t child_pid = run_target(argv + 3);
