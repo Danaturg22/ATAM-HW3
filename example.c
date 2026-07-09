@@ -132,6 +132,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
     int rec_counter = 0; //counter which will be used to understand if the program is in a recursion
     unsigned long ret_instruct = 0;
     unsigned long ret_addr = 0;
+    unsigned long long initial_rsp = 0;
 
     while (WIFSTOPPED(wait_status))
     {
@@ -155,6 +156,8 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
             //first time entering the recursion
             if (rec_counter == 0)
             {
+                
+                initial_rsp = regs.rsp;    //the first rsp val (before recursion)
                 //getting the instruction and the address below the function call (the instruction at the return address of the function)
                 ret_addr = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)regs.rsp, NULL);
                 ret_instruct = ptrace(PTRACE_PEEKTEXT, child_pid, (void*)ret_addr, NULL);
@@ -165,7 +168,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 printf("PRF:: run #%d called with (", call_counter);
                 for (int i = 0; i < nr_params; i++)
                 {
-                    printf("%lld", params[i]);
+                    printf("%d", (int)params[i]);
                     if (i < nr_params-1)
                     {
                         printf(", ");
@@ -177,7 +180,7 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
                 printf("PRF::     entered recursive call with (");
                 for (int i = 0; i < nr_params; i++)
                 {
-                    printf("%lld", params[i]);
+                    printf("%d", (int)params[i]);
                     if (i < nr_params-1)
                     {
                         printf(", ");
@@ -200,10 +203,20 @@ void run_tracer(pid_t child_pid, unsigned long addr, int nr_params)
             ptrace(PTRACE_POKETEXT, child_pid, (void*)ret_addr, ret_instruct);
             regs.rip -= 1;
             ptrace(PTRACE_SETREGS, child_pid, NULL, &regs);
-            rec_counter = 0;
-            call_counter++;
-            ret_addr = 0;
-            printf("PRF::   call to function returned with %lld\n", regs.rax);
+
+            if(regs.rsp == initial_rsp + 8){
+                rec_counter = 0;
+                call_counter++;
+                ret_addr = 0;
+                printf("PRF::   call to function returned with %d\n", (int)regs.rax);
+            }
+            else{
+                ptrace(PTRACE_SINGLESTEP, child_pid, NULL, NULL);
+                wait(&wait_status);
+                data_trap = (ret_instruct & 0xFFFFFFFFFFFFFF00) | 0xCC;
+                ptrace(PTRACE_POKETEXT, child_pid, (void*)ret_addr, data_trap);
+            }
+            
         }
     }
 }
