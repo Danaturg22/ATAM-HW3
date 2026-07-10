@@ -1,0 +1,29 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+int bar(int x);
+int foo (int x) {
+	if (0 == x) {
+		return x;
+	}
+	int r = bar(x-1);
+	if (5 <= x) {
+		exit(8);
+	}
+	//printf("Hello foo %d\n", x);
+	return x;
+}
+int bar (int x) {
+	if (0 == x) {
+		return x;
+	}
+	int r = foo(x-1);
+	//printf("Hello bar %d\n", x);
+	return x;
+}
+
+int main() {
+	foo(20);
+	bar(20);
+	return 0;
+}
